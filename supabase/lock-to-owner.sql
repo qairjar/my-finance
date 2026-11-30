@@ -47,8 +47,8 @@ create policy "owner only finance settings"
 on public.finance_settings
 for all
 to authenticated
-using (auth.uid() = user_id)
-with check (auth.uid() = user_id);
+using (auth.uid() = user_id and lower(coalesce(auth.jwt() ->> 'email', '')) = 'kairzhar@gmail.com')
+with check (auth.uid() = user_id and lower(coalesce(auth.jwt() ->> 'email', '')) = 'kairzhar@gmail.com');
 
 create policy "owner only transactions"
 on public.transactions
