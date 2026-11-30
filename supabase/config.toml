@@ -1,0 +1,18 @@
+project_id = "sszvuijkinvwxvsxrrqb"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+major_version = 15
+
+[auth]
+enabled = true
+site_url = "https://my-finance-mu-beryl.vercel.app"
+additional_redirect_urls = [
+  "https://my-finance-mu-beryl.vercel.app/**",
+  "http://localhost:3000/**"
+]
