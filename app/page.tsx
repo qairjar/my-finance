@@ -23,6 +23,8 @@ type Tx = {
   comment: string;
 };
 
+const OWNER_EMAIL = "kairzhar@gmail.com";
+
 const defaults: Settings = {
   starting_balance: 2000000,
   savings_goal: 9490000,
@@ -64,15 +66,26 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      if (data.session?.user) loadData(data.session.user.id).finally(() => setLoading(false));
-      else setLoading(false);
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (data.session?.user?.email?.toLowerCase() === OWNER_EMAIL) {
+        setSession(data.session);
+        loadData(data.session.user.id).finally(() => setLoading(false));
+      } else if (data.session) {
+        await supabase.auth.signOut();
+        setSession(null);
+        setLoading(false);
+      } else setLoading(false);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
-      if (next?.user) loadData(next.user.id);
-      else { setTransactions([]); setSettings(defaults); }
+      if (next?.user?.email?.toLowerCase() === OWNER_EMAIL) {
+        setSession(next);
+        loadData(next.user.id);
+      } else {
+        setSession(null);
+        setTransactions([]);
+        setSettings(defaults);
+        if (next?.user) supabase.auth.signOut();
+      }
     });
     return () => listener.subscription.unsubscribe();
   }, [loadData]);
@@ -88,13 +101,25 @@ export default function Home() {
   const monthlyFree = Number(settings.salary) + Number(settings.rent_income) - Number(settings.fixed_payments) - Number(settings.living_expenses);
 
   async function authenticate() {
+    if (email.trim().toLowerCase() !== OWNER_EMAIL) {
+      setMessage("Этот кабинет закрыт для других адресов. Используй " + OWNER_EMAIL + ".");
+      return;
+    }
     setBusy(true); setMessage("");
     const result = authMode === "signup"
-      ? await supabase.auth.signUp({ email, password })
-      : await supabase.auth.signInWithPassword({ email, password });
+      ? await supabase.auth.signUp({
+          email: OWNER_EMAIL,
+          password,
+          options: { emailRedirectTo: window.location.origin }
+        })
+      : await supabase.auth.signInWithPassword({ email: OWNER_EMAIL, password });
     setBusy(false);
     if (result.error) setMessage(result.error.message);
-    else if (authMode === "signup" && !result.data.session) setMessage("Аккаунт создан. Проверь почту и подтверди адрес, затем войди.");
+    else if (authMode === "signup" && !result.data.session) setMessage("Аккаунт создан. Подтверди адрес по ссылке из письма — она вернёт тебя на опубликованный сайт.");
+    else if (result.data.user?.email?.toLowerCase() !== OWNER_EMAIL) {
+      await supabase.auth.signOut();
+      setMessage("Вход разрешён только для " + OWNER_EMAIL + ".");
+    }
   }
 
   async function saveSettings() {
@@ -132,7 +157,7 @@ export default function Home() {
           <h1>Твои деньги.<br/>Под твоим контролем.</h1>
           <p className="muted">Личный финансовый кабинет с облачным хранением.</p>
         </div>
-        <label className="field">Электронная почта<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label>
+        <label className="field">Электронная почта<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="kairzhar@gmail.com"/></label>
         <label className="field">Пароль<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Минимум 6 символов"/></label>
         <button className="primary full" disabled={busy || !email || password.length < 6} onClick={authenticate}>{busy ? "Подожди…" : authMode === "login" ? "Войти" : "Создать аккаунт"}</button>
         <button className="secondary full" onClick={()=>{setAuthMode(authMode==="login"?"signup":"login");setMessage("");}}>{authMode==="login"?"У меня ещё нет аккаунта":"У меня уже есть аккаунт"}</button>
